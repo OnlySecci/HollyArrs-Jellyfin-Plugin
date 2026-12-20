@@ -2,13 +2,13 @@
 
 # HolyArrs für Jellyfin
 
-[English](README.en.md) · [Docker einrichten](docs/docker.md) · [Plugin herunterladen](packages/HolyArrs-1.0.0.1.zip) · [Änderungen](CHANGELOG.md)
+[English](README.en.md) · [Docker einrichten](docs/docker.md) · [Plugin herunterladen](packages/HolyArrs-1.1.0.0.zip) · [Änderungen](CHANGELOG.md)
 
 ![Jellyfin 12.4](https://img.shields.io/badge/Jellyfin-12.4-00a4dc)
 ![HolyArrs 1.4.11](https://img.shields.io/badge/HolyArrs-1.4.11-7855ed)
 ![Lizenz GPL v3](https://img.shields.io/badge/Lizenz-GPLv3-485465)
 
-Ein Film fehlt in deiner Bibliothek? Öffne die Suche in Jellyfin Web, gib den Titel ein und wähle **Über HolyArrs anfordern**. Die Anfrage geht an dein persönliches HolyArrs-Konto. Dort bleiben die Regeln für Freigaben, Limits und den Import.
+Ein Film fehlt in deiner Bibliothek? Gib den Titel in der normalen Jellyfin-Websuche ein. Die Reihe **HolyArrs** zeigt dir Filme und Serien zusammen. Klicke unter dem Poster auf **Anfordern** und bestätige die Auswahl. Die Anfrage geht an dein persönliches HolyArrs-Konto. Dort bleiben die Regeln für Freigaben, Limits und den Import.
 
 Dieses Community-Plugin ist ein unabhängiges Projekt von [OnlySecci](https://github.com/OnlySecci). Es gehört weder zum offiziellen Jellyfin-Katalog noch zum HolyArrs-Team.
 
@@ -16,10 +16,12 @@ Dieses Community-Plugin ist ein unabhängiges Projekt von [OnlySecci](https://gi
 
 | Auswahl | Verhalten |
 | --- | --- |
-| Film | Vorhandene Filme und offene Standardanfragen werden gekennzeichnet. |
+| Film | Bereits vorhandene Filme werden ausgeblendet. Offene Standardanfragen erscheinen als „Angefordert“. |
 | Serie | Feld leer lassen für die ganze Serie. Mit `1, 2, 3x5` wählst du Staffel 1 und 2 sowie Folge 5 der dritten Staffel. |
 | Qualität | HolyArrs liefert die für das Konto verfügbaren Profile. |
 | Zielordner | Mit `manage_library` kannst du passende beschreibbare Bibliotheksordner wählen. Sonst gilt der Standard von HolyArrs. |
+
+Die Suche übermittelt Suchbegriffe nach einer kurzen Tipp-Pause automatisch an HolyArrs, sofern das Konto Anfragen stellen darf. Der Browser lädt Poster direkt von unterstützten Bildanbietern. [Datenschutzhinweise](SECURITY.md#search-privacy)
 
 Der Dialog zeigt vor dem Absenden den HolyArrs-Kontonamen. Kontrolliere ihn beim ersten Versuch. Die Informationen zum Bestand kommen aus HolyArrs. Aktiviere dort die Bestandsprüfung für die gewünschten Jellyfin-Bibliotheken.
 
@@ -38,7 +40,7 @@ Der Dialog zeigt vor dem Absenden den HolyArrs-Kontonamen. Kontrolliere ihn beim
 4. Unter **Plugins → HolyArrs** die interne HolyArrs-URL speichern und die Verbindung testen. Beispiel für ein gemeinsames Docker-Netzwerk ist `http://holyarrs:6262`.
 5. Jellyfin Web neu laden und die Suche öffnen. Bei Bedarf den Browser-Cache leeren.
 
-**Manuell oder bei privatem Repository** das [Plugin-ZIP](packages/HolyArrs-1.0.0.1.zip) herunterladen. Die DLL im offiziellen Jellyfin-Container unter `/config/plugins/HolyArrs/` ablegen und den Container neu starten. Der Pfad kann bei anderen Images abweichen. Für den manuellen Weg ist kein Installationsskript nötig.
+**Manuell oder bei privatem Repository** das [Plugin-ZIP](packages/HolyArrs-1.1.0.0.zip) herunterladen. Die DLL im offiziellen Jellyfin-Container unter `/config/plugins/HolyArrs/` ablegen und den Container neu starten. Der Pfad kann bei anderen Images abweichen. Für den manuellen Weg ist kein Installationsskript nötig.
 
 ## Kompatibilität
 

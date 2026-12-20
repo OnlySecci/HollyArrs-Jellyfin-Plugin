@@ -11,3 +11,7 @@ Report security issues privately to the maintainer. If GitHub offers **Security 
 - Only authenticated Jellyfin users may search or submit requests. Server API keys are rejected. The client script is public and contains no credentials.
 - The plugin keeps the HolyArrs session cookie and CSRF value in server memory for up to 30 minutes per user and endpoint. Signing out of Jellyfin does not revoke that upstream session. Revoke sessions in HolyArrs if necessary.
 - The integration cannot complete interactive 2FA challenges. Keep account protections in place.
+
+## Search privacy
+
+Starting with 1.1.0.0, searches in the classic Jellyfin Web search page are automatically sent to HolyArrs after a short typing pause for accounts with request permissions. HolyArrs may use external metadata services. Poster requests go from the browser to the supported HTTPS artwork providers (TMDB, TVmaze or TheTVDB) without a referrer. Inform your users before installing.

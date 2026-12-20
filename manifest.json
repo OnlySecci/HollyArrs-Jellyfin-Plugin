@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/thumb.png",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "targetAbi": "12.4.0.0",
+        "changelog": "Eigene HolyArrs-Reihe mit Film- und Serienpostern in der Jellyfin-Suche.",
+        "sourceUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/packages/HolyArrs-1.1.0.0.zip",
+        "checksum": "c04a2dee0d71340812d59b5f37fa7e75",
+        "timestamp": "2026-12-20T20:12:19Z"
+      },
+      {
         "version": "1.0.0.1",
         "targetAbi": "12.4.0.0",
         "changelog": "Konkrete Verbindungsfehler für Proxy-Anmeldung, Hostnamen, Netzwerk und 2FA.",

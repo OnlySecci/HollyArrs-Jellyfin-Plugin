@@ -1,36 +1,64 @@
 const {JSDOM} = require('jsdom');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
-const {window:w} = new JSDOM('<div class="searchFields"><input id="searchTextInput" value="Dark"></div>',{runScripts:'outside-only'});
+const {window:w} = new JSDOM('<div id="searchPage"><div class="searchFields"><input id="searchTextInput"></div><div class="searchResults">Bibliothek</div></div>',{runScripts:'outside-only'});
 const one = s => w.document.querySelector(s);
 w.HTMLDialogElement.prototype.showModal = function(){this.open=true;};
+w.HTMLDialogElement.prototype.close = function(){this.onclose();};
 w.ApiClient = {accessToken:()=> 'test',getCurrentUserId:()=> 'uid',getUrl:p=>p};
-let sent;
+let sent, calls=[], old=[];
 w.fetch = async (path,options) => {
+  calls.push(path);
   assert.equal(options.headers.Authorization, 'MediaBrowser Token="test"');
   if (options.body) sent=JSON.parse(options.body);
+  if (path.endsWith('q=Alt')) await new Promise(resolve=>old.push(resolve));
   const data=path.endsWith('Options') ? {allowed:true,account:'Tester',qualities:{show:[{id:'standard'}]},
     folders:[{kind:'show',id:7,path:'/series'},{kind:'movie',id:8,path:'/movies'}]} :
-    {movies:[{name:'Existing',title_id:5,ids:{tmdb:'1'}}],shows:[{name:'Dark',ids:{tmdb:'70523'}}]};
+    {movies:[{name:'Existing',title_id:5,ids:{tmdb:'1'}},{name:'Dark Night',ids:{tmdb:'2'}},{name:'Pending',ask:{mine:true},ids:{tmdb:'3'}}],
+     shows:[{name:path.endsWith('q=Alt')?'Alt':'Dark',ids:{tmdb:'70523'},poster:'https://image.tmdb.org/t/p/w500/demo.jpg'}]};
   return {ok:true,json:async()=>data};
 };
 w.eval(readFileSync('holyarrs.js','utf8'));
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function type(q){
+  one('input').value=q;
+  one('input').dispatchEvent(new w.Event('input',{bubbles:true}));
+}
 (async()=>{
+  assert.equal(one('.haSection'),null);
+  type('Alt');
+  await wait(550);
+  assert.equal(old.length,2);
+  type('D'); type('Da'); type('Dark');
+  one('.searchResults').className='noItemsMessage';
+  await wait(560);
+  old.forEach(resolve=>resolve());
+  await wait(5);
+  assert.equal(calls.length,6);
+  assert.equal(one('dialog'),null);
+  assert.equal(one('.searchFields + section h2').textContent,'HolyArrs');
+  assert.equal(one('.noItemsMessage').textContent,'Bibliothek');
+  assert.equal(w.document.querySelectorAll('.haCard').length,3);
+  assert.equal(one('.haName').textContent,'Dark');
+  assert.equal(one('.haState').textContent,'Angefordert');
+  assert.match(one('img').src,/w342/);
   one('.haLaunch').click();
-  await tick();
-  assert.equal(one('article small').textContent,'Vorhanden');
-  assert.equal(one('article button'),null);
-  one('select').value='show';
-  one('select').dispatchEvent(new w.Event('change'));
-  await tick();
-  one('article button').click();
   const folder=one('option[value="7"]').parentElement;
   assert.equal(folder.options.length,2);
   folder.value='7';
   one('label input').value='2, 3x5, 3x5';
-  one('div button.primary').click();
-  await tick();
+  one('dialog button.primary').click();
+  await wait(10);
   assert.deepEqual(sent,{kind:'show',id:'tmdb:70523',library_folder_id:7,quality:'standard',seasons:[2],episodes:[{season:3,episodes:[5]}]});
-  console.log('Dialog OK');
+  one('dialog button').click();
+  assert.equal(one('.haCard .haState').textContent,'Angefordert');
+  one('.haLaunch').click();
+  one('dialog button.primary').click();
+  await wait(10);
+  assert.equal(sent.kind,'movie');
+  assert.equal(sent.id,'tmdb:2');
+  type('');
+  assert.equal(one('.haSection'),null);
+  assert.equal(one('dialog'),null);
+  console.log('Integrated Jellyfin search and requests OK');
 })().catch(e=>{console.error(e); process.exitCode=1;});

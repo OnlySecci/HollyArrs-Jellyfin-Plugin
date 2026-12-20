@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0.0
+
+- Display movie and TV posters in a dedicated HolyArrs row inside the regular Jellyfin Web search.
+- Remove the second search field. Open request options directly from a result.
+- Cancel obsolete searches and keep the native result rows intact.
+
 ## 1.0.0.1
 
 - Show the failed API step and distinguish disabled forward authentication, proxy trust, host restrictions, 2FA and network errors.
