@@ -1,0 +1,21 @@
+[
+  {
+    "guid": "fb82b7da-765d-40e5-9547-463bd19a5cf3",
+    "name": "HolyArrs",
+    "description": "Erweitert die Jellyfin-Websuche um persönliche HolyArrs-Anfragen.",
+    "overview": "Film- und Serienanfragen über HolyArrs",
+    "owner": "OnlySecci",
+    "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/thumb.png",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "targetAbi": "12.4.0.0",
+        "changelog": "Erste Version für Jellyfin 12.4.",
+        "sourceUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/packages/HolyArrs-1.0.0.0.zip",
+        "checksum": "88ded6f3624940201e1bb896add60802",
+        "timestamp": "2026-12-20T19:54:48Z"
+      }
+    ]
+  }
+]

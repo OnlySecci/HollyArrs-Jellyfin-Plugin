@@ -3,4 +3,5 @@ obj/
 *.user
 .vs/
 *.zip
+!packages/*.zip
 node_modules/
