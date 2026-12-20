@@ -1,0 +1,52 @@
+name: HolyArrs Plugin
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          node --check holyarrs.js
+          npm install --no-save --ignore-scripts jsdom@27.4.0
+          node tests/dialog.cjs
+          dotnet build -c Release
+          python3 - <<'PYTHON'
+          import hashlib, json, pathlib, shutil, zipfile
+          item = json.load(open("manifest.json"))[0]["versions"][0]
+          package = pathlib.Path("packages/HolyArrs-" + item["version"] + ".zip")
+          assert hashlib.md5(package.read_bytes(), usedforsecurity=False).hexdigest() == item["checksum"]
+          with zipfile.ZipFile(package) as archive:
+              assert archive.namelist() == ["Jellyfin.Plugin.HolyArrs.dll"]
+              assert archive.testzip() is None
+          shutil.copyfile(package, "HolyArrs.zip")
+          PYTHON
+          sha256sum HolyArrs.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HolyArrs
+          path: bin/Release/net10.0/Jellyfin.Plugin.HolyArrs.dll
+      - name: Release for a new plugin version
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version: "\([0-9.]*\)"/\1/p' build.yaml)
+          test -n "$version"
+          if ! gh release view "v$version" >/dev/null 2>&1; then
+            gh release create "v$version" HolyArrs.zip SHA256SUMS --target "$GITHUB_SHA" --title "HolyArrs $version" --notes "Jellyfin 12.4 · Installation im README"
+          fi
