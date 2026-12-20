@@ -30,9 +30,18 @@
  };
  page.querySelector('#haCheck').onclick=async()=>{
    info.textContent='Verbindung wird geprüft …';
-   try {const data=await ApiClient.getJSON(ApiClient.getUrl('HolyArrs/Options'));
+   try {
+     const response=await fetch(ApiClient.getUrl('HolyArrs/Options'), {
+       redirect:'error', cache:'no-store',
+       headers:{Authorization:'MediaBrowser Token="'+ApiClient.accessToken()+'"'}
+     });
+     const data=await response.json().catch(()=>null);
+     if(!response.ok || !data?.account) {
+       info.textContent=data?.error || data?.Error || 'Jellyfin HTTP '+response.status+' · Sitzung und Plugin-Status prüfen.';
+       return;
+     }
      info.textContent='Verbunden als '+data.account+(data.allowed?' · Anfragen erlaubt':' · Keine Anfragerechte');
-   } catch {info.textContent='Keine Verbindung. Adresse, Proxy-Freigabe und Kontoverknüpfung prüfen.';}
+   } catch {info.textContent='Der Browser konnte den Jellyfin-Plugin-Endpunkt nicht erreichen. Jellyfin neu laden und erneut anmelden.';}
  };
 })();
 </script></div></body></html>

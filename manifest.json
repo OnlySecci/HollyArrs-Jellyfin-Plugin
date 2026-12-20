@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/thumb.png",
     "versions": [
       {
+        "version": "1.0.0.1",
+        "targetAbi": "12.4.0.0",
+        "changelog": "Konkrete Verbindungsfehler für Proxy-Anmeldung, Hostnamen, Netzwerk und 2FA.",
+        "sourceUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/packages/HolyArrs-1.0.0.1.zip",
+        "checksum": "c707d69bb34b32e41ac438b20c2e61bb",
+        "timestamp": "2026-12-20T20:06:40Z"
+      },
+      {
         "version": "1.0.0.0",
         "targetAbi": "12.4.0.0",
         "changelog": "Erste Version für Jellyfin 12.4.",

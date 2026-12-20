@@ -75,11 +75,14 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
     {
         if (!Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var uid) || uid == Guid.Empty
             || User.FindFirst("Jellyfin-IsApiKey")?.Value != "False") return Unauthorized();
-        var url = Environment.GetEnvironmentVariable("HOLYARRS_JELLYFIN_URL") ?? Plugin.Instance?.Configuration.ServerUrl;
+        var configured = Environment.GetEnvironmentVariable("HOLYARRS_JELLYFIN_URL");
+        var url = (configured ?? Plugin.Instance?.Configuration.ServerUrl)?.Trim();
+        var source = configured != null && User.IsInRole("Administrator") ? " (HOLYARRS_JELLYFIN_URL aktiv)" : "";
         if (!Uri.TryCreate(url?.TrimEnd('/') + "/api/v1/", UriKind.Absolute, out var root)
             || root.Scheme is not ("http" or "https") || root.UserInfo + root.Query + root.Fragment != "")
             return StatusCode(503, new { error = "HolyArrs-URL im Plugin einrichten." });
         var key = ("HolyArrs", root, uid);
+        var stage = "Anmeldung";
         try
         {
             var session = await cache.GetOrCreateAsync(key, async entry =>
@@ -93,12 +96,33 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
                 login.Headers.Add("Origin", root.GetLeftPart(UriPartial.Authority));
                 login.Content = JsonContent.Create(new { });
                 using var response = await Http.SendAsync(login, HttpContext.RequestAborted);
-                if (!response.IsSuccessStatusCode || !response.Headers.TryGetValues("Set-Cookie", out var cookies))
-                    throw new Failure(403, $"HolyArrs-Anmeldung fehlgeschlagen ({(int)response.StatusCode}). Proxy, Kontoverknüpfung und 2FA prüfen.");
+                if (!response.IsSuccessStatusCode)
+                {
+                    var detail = await response.Content.ReadAsStringAsync();
+                    var hint = detail switch
+                    {
+                        _ when detail.Contains("this sign-in method is off", StringComparison.Ordinal) =>
+                            "HolyArrs erreichbar. Proxy-Anmeldung deaktiviert. HOLYARRS_FORWARD_AUTH_ENABLED und zugehörige Variablen in HolyArrs einrichten und Container neu erstellen.",
+                        _ when detail.Contains("trusted proxy identity required", StringComparison.Ordinal) =>
+                            "HolyArrs vertraut dem Absender nicht. HOLYARRS_FORWARD_AUTH_TRUSTED_PEERS muss die feste Quell-IP des Jellyfin-Containers enthalten.",
+                        _ when detail.Contains("HOLYARRS_ALLOWED_HOSTS", StringComparison.Ordinal) =>
+                            "HolyArrs lehnt den Hostnamen ab. Internen Hostnamen in HOLYARRS_ALLOWED_HOSTS ergänzen.",
+                        _ when detail.Contains("this identity is not allowed", StringComparison.Ordinal) =>
+                            "HolyArrs lehnt die Identität ab. Aktive Jellyfin-Verknüpfung, MEDIA_ID_HEADER, ALLOW_JOIN und Aussteller prüfen.",
+                        _ when (int)response.StatusCode is >= 300 and < 400 => "Weiterleitung. Direkte HolyArrs-Basis-URL verwenden.",
+                        _ when response.StatusCode == HttpStatusCode.TooManyRequests => "Zu viele Anmeldeversuche. Bitte später erneut testen.",
+                        _ => "HolyArrs-Basis-URL ohne /downloads oder /api/v1 und Proxy-Konfiguration prüfen."
+                    };
+                    throw new Failure(502, $"HTTP {(int)response.StatusCode} · {hint}");
+                }
+                var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+                if (json.TryGetProperty("two_factor", out var twoFactor) && twoFactor.ValueKind == JsonValueKind.True)
+                    throw new Failure(403, "Dieses Konto verlangt eine zusätzliche Zwei-Faktor-Anmeldung. Das Plugin unterstützt diese Abfrage noch nicht.");
+                if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))
+                    throw new Failure(502, "HolyArrs hat kein Sitzungs-Cookie gesendet.");
                 var jar = new CookieContainer();
                 foreach (var cookie in cookies) jar.SetCookies(root, cookie);
                 var header = jar.GetCookieHeader(root);
-                var json = await response.Content.ReadFromJsonAsync<JsonElement>();
                 if (header == "" || !json.TryGetProperty("csrf", out var token) || string.IsNullOrEmpty(token.GetString()))
                     throw new Failure(403, "HolyArrs verlangt eine weitere Anmeldung oder HTTPS.");
                 return new Session(header, token.GetString()!);
@@ -106,6 +130,7 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
 
             async Task<JsonElement> Call(string path, object? body)
             {
+                stage = path.Split('?')[0];
                 using var req = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, new Uri(root, path));
                 req.Headers.Add("Cookie", session!.Cookie);
                 if (body != null)
@@ -128,10 +153,18 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
             }
             return new JsonResult(await action(Call), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         }
-        catch (Failure e) { return StatusCode(e.Code, new { error = e.Message }); }
+        catch (Failure e) { return StatusCode(e.Code, new { error = $"{stage}{source} · {e.Message}" }); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or CookieException or InvalidOperationException or KeyNotFoundException or NotSupportedException)
         {
-            return StatusCode(502, new { error = "HolyArrs nicht erreichbar oder unerwartete API-Antwort. Verbindung und Version prüfen." });
+            var hint = e switch
+            {
+                TaskCanceledException => "Zeitüberschreitung. Docker-Netzwerk und Port prüfen.",
+                HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError } => "Hostname nicht auflösbar. Gemeinsames Docker-Netz und Dienstnamen prüfen.",
+                HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } => "TLS-Verbindung fehlgeschlagen. HTTPS-Adresse und Zertifikat prüfen.",
+                HttpRequestException => "Keine HTTP-Verbindung. IP, Port und Erreichbarkeit aus dem Jellyfin-Container prüfen.",
+                _ => "Unerwartete Antwort. HolyArrs-Basis-URL ohne /downloads oder /api/v1 und API-Version prüfen."
+            };
+            return StatusCode(502, new { error = $"{stage}{source} · {hint}" });
         }
     }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0.1
+
+- Show the failed API step and distinguish disabled forward authentication, proxy trust, host restrictions, 2FA and network errors.
+
 ## 1.0.0.0
 
 - Added movie and TV lookup in classic Jellyfin Web search.
