@@ -1,7 +1,7 @@
 ---
 name: "HolyArrs"
 guid: "fb82b7da-765d-40e5-9547-463bd19a5cf3"
-version: "2.0.0.0"
+version: "2.1.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Film- und Serienanfragen über HolyArrs"
@@ -10,4 +10,4 @@ category: "General"
 owner: "OnlySecci"
 artifacts:
 - "Jellyfin.Plugin.HolyArrs.dll"
-changelog: "Migration erforderlich. Kontoprüfung mit HOLYARRS_DIRECTORY_KEY_FILE und HOLYARRS_JELLYFIN_URL, persönliche Qualitäten und automatische Ordner."
+changelog: "URL und API-Schlüssel direkt im Jellyfin-Dashboard speichern und prüfen. Container-Variablen bleiben optional."

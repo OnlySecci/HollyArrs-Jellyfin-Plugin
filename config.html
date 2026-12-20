@@ -3,28 +3,77 @@
 <div id="haSettings" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button">
 <div data-role="content"><div class="content-primary">
 <h2>HolyArrs</h2>
-<p>Unter HolyArrs → Personen → Server-Konto muss dein aktives Konto mit deiner Jellyfin-ID verknüpft sein. Ein gleichnamiges Konto allein reicht nicht.</p>
-<p>Konfiguriere am Jellyfin-Server <code>HOLYARRS_JELLYFIN_URL</code> und <code>HOLYARRS_DIRECTORY_KEY_FILE</code>. Der Schlüssel des HolyArrs-Besitzers mit dem Bereich <code>admin</code> dient nur der Kontoprüfung. Trage ihn hier nicht ein.</p>
-<p>Qualität und Ordner folgen den persönlichen HolyArrs-Regeln. Die Auswahl erscheint nur bei mehreren freigegebenen Qualitäten.</p>
-<button is="emby-button" type="button" class="raised block" id="haCheck"><span>Mein Konto prüfen</span></button>
-<p id="haInfo" role="status"></p></div></div>
+<form id="haForm" autocomplete="off">
+  <div class="inputContainer">
+    <label for="haUrl">HolyArrs-URL</label>
+    <input is="emby-input" id="haUrl" type="url" required placeholder="http://holyarrs:6262" autocomplete="off">
+    <div class="fieldDescription">Basis-URL aus Sicht des Jellyfin-Servers, ohne /downloads oder /api/v1.</div>
+  </div>
+  <div class="inputContainer">
+    <label for="haKey">HolyArrs-API-Schlüssel</label>
+    <input is="emby-input" id="haKey" type="password" spellcheck="false" autocomplete="new-password" autocapitalize="none" maxlength="2048" aria-describedby="haHelp haState">
+    <div class="fieldDescription" id="haHelp">Separater Schlüssel des HolyArrs-Besitzers mit dem Bereich „admin“. Er dient nur zur Kontoprüfung. Bei einer neuen URL den Schlüssel erneut eingeben.</div>
+  </div>
+  <p id="haState"></p>
+  <button is="emby-button" type="submit" class="raised button-submit block"><span>Prüfen und speichern</span></button>
+  <button is="emby-button" type="button" class="raised block" id="haCheck"><span>Gespeicherte Verbindung und mein Konto prüfen</span></button>
+  <button is="emby-button" type="button" class="raised block" id="haClear" hidden><span>Gespeicherte Zugangsdaten entfernen</span></button>
+  <p id="haInfo" role="status" aria-live="polite"></p>
+</form>
+<p>Verknüpfe in HolyArrs unter Personen → Server-Konto jedes aktive Konto mit der passenden Jellyfin-ID. Anfragen verwenden die persönlichen Rechte, Ordner und Qualitätsvorgaben.</p>
+</div></div>
 <script>
 (function(){
- const page=document.querySelector('#haSettings'), info=page.querySelector('#haInfo');
- page.querySelector('#haCheck').onclick=async()=>{
-   info.textContent='Verbindung wird geprüft …';
-   try {
-     const response=await fetch(ApiClient.getUrl('HolyArrs/Options'), {
-       redirect:'error', cache:'no-store',
-       headers:{Authorization:'MediaBrowser Token="'+ApiClient.accessToken()+'"'}
-     });
-     const data=await response.json().catch(()=>null);
-     if(!response.ok || !data?.account) {
-       info.textContent=data?.error || data?.Error || 'Jellyfin HTTP '+response.status+' · Sitzung und Plugin-Status prüfen.';
-       return;
-     }
-     info.textContent='Verbunden als '+data.account+(data.allowed?' · Anfragen erlaubt':' · Keine Anfragerechte');
-   } catch {info.textContent='Der Browser konnte den Jellyfin-Plugin-Endpunkt nicht erreichen. Jellyfin neu laden und erneut anmelden.';}
+ const page=document.querySelector('#haSettings');
+ const find=id=>page.querySelector('#'+id);
+ const form=find('haForm'), url=find('haUrl'), key=find('haKey'), info=find('haInfo'), clear=find('haClear');
+ let busy=false;
+ async function call(route,method='GET',body){
+   const response=await fetch(ApiClient.getUrl('HolyArrs/'+route),{
+     method,redirect:'error',cache:'no-store',
+     headers:{Authorization:'MediaBrowser Token="'+ApiClient.accessToken()+'"','Content-Type':'application/json'},
+     body:body && JSON.stringify(body)
+   });
+   const data=await response.json().catch(()=>null);
+   if(!response.ok || !data) throw Error(data?.error || data?.Error || 'Jellyfin HTTP '+response.status+' · Anmeldung und Administratorrechte prüfen.');
+   return data;
+ }
+ function show(data){
+   url.value=data.url || '';
+   key.value='';
+   key.placeholder=data.saved?'Gespeichert · leer lassen zum Beibehalten':'API-Schlüssel einfügen';
+   clear.hidden=!data.saved;
+   clear.style.display=data.saved?'':'none';
+   find('haState').textContent=data.saved?'Der Schlüssel ist im Plugin gespeichert. Ein neuer Schlüssel ersetzt den bisherigen.':
+     data.environment?'Die Container-Konfiguration ist aktiv. Die hier gespeicherten Daten haben Vorrang.':'Noch kein Schlüssel hinterlegt.';
+ }
+ async function run(action){
+   if(busy) return;
+   busy=true;
+   form.querySelectorAll('input,button').forEach(el=>el.disabled=true);
+   info.textContent='Bitte warten …';
+   try {info.textContent=await action();}
+   catch(e){info.textContent=e.message || 'Verbindung fehlgeschlagen.';}
+   finally{busy=false;form.querySelectorAll('input,button').forEach(el=>el.disabled=false);}
+ }
+ page.addEventListener('pageshow',()=>run(async()=>{show(await call('Settings'));return '';}));
+ page.addEventListener('pagehide',()=>{key.value='';});
+ form.onsubmit=e=>{
+   e.preventDefault();
+   run(async()=>{
+     const input={url:url.value.trim(),apiKey:key.value.trim()};
+     key.value='';
+     show(await call('Settings','POST',input));
+     return 'Gespeichert. Du kannst jetzt dein Konto prüfen.';
+   });
  };
+ clear.onclick=()=>{
+   if(!window.confirm('URL und Schlüssel aus dem Plugin entfernen? Eine vorhandene Docker-Konfiguration wird wieder aktiv.')) return;
+   run(async()=>{show(await call('Settings','DELETE'));return 'Zugangsdaten aus dem Plugin entfernt.';});
+ };
+ find('haCheck').onclick=()=>run(async()=>{
+   const data=await call('Options');
+   return 'Verbunden als '+data.account+(data.allowed?' · Anfragen erlaubt':' · Keine Anfragerechte');
+ });
 })();
 </script></div></body></html>

@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/thumb.png",
     "versions": [
       {
+        "version": "2.1.0.0",
+        "targetAbi": "12.4.0.0",
+        "changelog": "URL und API-Schlüssel direkt im Jellyfin-Dashboard speichern und prüfen. Container-Variablen bleiben optional.",
+        "sourceUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/packages/HolyArrs-2.1.0.0.zip",
+        "checksum": "46729663b2b28d0a366203dcf0a0edd4",
+        "timestamp": "2026-12-20T20:34:38Z"
+      },
+      {
         "version": "2.0.0.0",
         "targetAbi": "12.4.0.0",
         "changelog": "Migration erforderlich. Kontoprüfung mit HOLYARRS_DIRECTORY_KEY_FILE und HOLYARRS_JELLYFIN_URL, persönliche Qualitäten und automatische Ordner.",

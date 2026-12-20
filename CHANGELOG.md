@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0.0
+
+- Configure and validate the base URL and owner API key directly in the Jellyfin administrator dashboard.
+- Protect stored credentials, require a new key on URL changes and keep Docker settings as a fallback.
+
 ## 2.0.0.0
 
 - **Migration required** before upgrading. Set HOLYARRS_JELLYFIN_URL and mount a dedicated HolyArrs owner key for directory checks. See [Docker setup](docs/docker.md).

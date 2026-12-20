@@ -24,6 +24,7 @@ jobs:
           node --check holyarrs.js
           npm install --no-save --ignore-scripts jsdom@27.4.0
           node tests/dialog.cjs
+          node tests/settings.cjs
           dotnet build -c Release
           python3 - <<'PYTHON'
           import hashlib, json, pathlib, shutil, zipfile
@@ -48,5 +49,5 @@ jobs:
           version=$(sed -n 's/^version: "\([0-9.]*\)"/\1/p' build.yaml)
           test -n "$version"
           if ! gh release view "v$version" >/dev/null 2>&1; then
-            gh release create "v$version" HolyArrs.zip SHA256SUMS --target "$GITHUB_SHA" --title "HolyArrs $version" --notes "Jellyfin 12.4 · Migration ab 2.0 erforderlich. Vor dem Update HOLYARRS_JELLYFIN_URL und HOLYARRS_DIRECTORY_KEY_FILE einrichten. Siehe docs/docker.md."
+            gh release create "v$version" HolyArrs.zip SHA256SUMS --target "$GITHUB_SHA" --title "HolyArrs $version" --notes "Jellyfin 12.4 · URL und API-Schlüssel direkt unter Plugins → HolyArrs hinterlegen. Docker-Variablen sind optional."
           fi

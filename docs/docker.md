@@ -2,14 +2,24 @@
 
 [Übersicht](../README.md) · [English setup](../README.en.md)
 
-## 1. Umstieg von 1.x
+## 1. Einstellungen in Jellyfin
 
-Ab 2.0 benötigt Jellyfin zwei Angaben im Container. Die bisher im Dashboard gespeicherte URL wird ignoriert. Solange die Kontoprüfung nicht funktioniert, bleiben Anfragen gesperrt. Die normale Jellyfin-Suche funktioniert weiter.
+Mit Version 2.1 reichen bei eingerichteter Proxy-Anmeldung die Eingabefelder im Plugin. Der Jellyfin-Container benötigt dafür keine zusätzlichen Variablen oder Mounts.
 
 1. In HolyArrs unter **Personen → Server-Konto** für jedes bestehende, aktive Konto den passenden Jellyfin-Benutzer zuordnen. Das gilt auch für den Besitzer. Kein zweites Konto für denselben Benutzer anlegen. Die in HolyArrs hinterlegte Jellyfin-Verbindung muss die Benutzerliste lesen können.
 2. Als HolyArrs-Besitzer einen separaten API-Schlüssel mit dem Bereich `admin` erstellen. Der Schlüssel ist privilegiert. Das Plugin verwendet ihn nur für zwei Lesezugriffe auf `users/media-accounts` und `users`. Gib ihn keinem Benutzer und poste ihn nicht in Logs oder Issues.
-3. Den Schlüssel allein in die Datei `holyarrs-directory.key` neben der Compose-Datei schreiben. Nur dem benötigten Benutzer Leserechte geben. Stelle sicher, dass die Jellyfin-Container-UID sie lesen kann. Die Datei schreibgeschützt einbinden und aus der Versionsverwaltung heraushalten.
-4. Die folgenden Einträge im vorhandenen Jellyfin-Dienst ergänzen. Bereits vorhandene Volumes und Variablen beibehalten. Die URL an dein internes Netzwerk anpassen.
+3. Als Administrator in **Jellyfin → Dashboard → Plugins → HolyArrs** die interne Basis-URL und den Schlüssel eintragen. Bei einem gemeinsamen Docker-Netzwerk ist z. B. `http://holyarrs:6262` möglich. Nutze HTTPS oder ein isoliertes vertrauenswürdiges Netzwerk. Keine Zugangsdaten, `/downloads` oder `/api/v1` an die URL anhängen.
+4. **Prüfen und speichern** prüft die Verzeichnis-API. Nach erfolgreicher Prüfung gilt die Einstellung sofort. Der bisherige Schlüssel wird nicht im Browser angezeigt. Lasse das Feld leer, um ihn bei unveränderter URL zu behalten. Beim Wechsel der Adresse ist ein neuer Eintrag erforderlich.
+5. **Gespeicherte Verbindung und mein Konto prüfen** kontrolliert zusätzlich die persönliche Anmeldung.
+
+Das Plugin speichert die Verbindung mit ASP.NET Core Data Protection geschützt im persistenten Jellyfin-Verzeichnis `plugins/configurations/HolyArrs`. Sichere den Zugang zum gesamten Volume einschließlich Sicherungen, da dort auch das Schlüsselmaterial liegt.
+
+### Optionaler Betrieb mit Docker-Variablen
+
+Im Plugin gespeicherte Daten haben Vorrang. **Gespeicherte Zugangsdaten entfernen** reaktiviert die Container-Konfiguration, falls vorhanden. Dadurch wird der Schlüssel in HolyArrs selbst nicht widerrufen. Wer bereits die Variablen aus Version 2.0 verwendet, kann sie unverändert weiterverwenden.
+
+1. Den Schlüssel allein in die Datei `holyarrs-directory.key` neben der Compose-Datei schreiben. Nur dem benötigten Benutzer Leserechte geben. Stelle sicher, dass die Jellyfin-Container-UID sie lesen kann. Die Datei schreibgeschützt einbinden und aus der Versionsverwaltung heraushalten.
+2. Die folgenden Einträge im vorhandenen Jellyfin-Dienst ergänzen. Bereits vorhandene Volumes und Variablen beibehalten. Die URL an dein internes Netzwerk anpassen.
 
 ```yaml
 services:
@@ -49,8 +59,8 @@ Jellyfin muss HolyArrs direkt erreichen können. Keine gemeinsam genutzte Proxy-
 
 ## 3. Funktion prüfen
 
-1. Version 2 installieren, Jellyfin neu starten und die Weboberfläche neu laden.
-2. Unter **Plugins → HolyArrs → Mein Konto prüfen** auf den angezeigten Namen achten. Bei einem Konflikt keine Konten automatisch zusammenführen oder löschen. Als Besitzer beide Verknüpfungen prüfen.
+1. Version 2.1 installieren, Jellyfin neu starten und die Weboberfläche neu laden.
+2. Unter **Plugins → HolyArrs → Gespeicherte Verbindung und mein Konto prüfen** auf den angezeigten Namen achten. Bei einem Konflikt keine Konten automatisch zusammenführen oder löschen. Als Besitzer beide Verknüpfungen prüfen.
 3. Mit einem Mitglied einen Titel anfordern und in HolyArrs den Antragsteller prüfen. Bei nur einer erlaubten Qualität entfällt die Auswahl. Persönliche Ordner und beide Kopien werden durch HolyArrs bei der Genehmigung berücksichtigt, sofern entsprechend konfiguriert.
 
 | Meldung | Prüfung |

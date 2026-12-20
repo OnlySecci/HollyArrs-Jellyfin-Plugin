@@ -7,6 +7,7 @@ dotnet build -c Release
 npm install --no-save --ignore-scripts jsdom@27.4.0
 node --check holyarrs.js
 node tests/dialog.cjs
+node tests/settings.cjs
 ```
 
 The dialog test uses simulated responses. For an integration test, use isolated services and a dedicated member account with manual approval. Verify the correct requester in HolyArrs, missing episodes, a duplicate, an unauthorized folder selection and anonymous access. Never commit server data.

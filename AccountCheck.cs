@@ -6,12 +6,21 @@ namespace Jellyfin.Plugin.HolyArrs;
 public sealed partial class HolyArrsController
 {
     // The directory credential is isolated from all user operations, including auth/me.
-    // Only a deployment-pinned origin can receive it, never a URL set in the web UI.
-    private async Task<long> VerifyLink(Uri root, Guid uid)
+    private async Task<JsonElement> ReadDirectory(Uri root, string route, string secret)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(root, route));
+        request.Headers.Add("X-Api-Key", secret);
+        using var response = await Http.SendAsync(request, HttpContext.RequestAborted);
+        if (!response.IsSuccessStatusCode)
+            throw new Failure(503, $"HolyArrs-Kontoprüfung fehlgeschlagen (HTTP {(int)response.StatusCode}). Besitzer-Schlüssel mit admin-Bereich und interne URL prüfen.");
+        return await response.Content.ReadFromJsonAsync<JsonElement>(HttpContext.RequestAborted);
+    }
+
+    private async Task<long> VerifyLink(Uri root, Guid uid, string? saved)
     {
         var path = Environment.GetEnvironmentVariable("HOLYARRS_DIRECTORY_KEY_FILE");
-        var secret = Environment.GetEnvironmentVariable("HOLYARRS_DIRECTORY_KEY");
-        if (!string.IsNullOrWhiteSpace(path))
+        var secret = saved ?? Environment.GetEnvironmentVariable("HOLYARRS_DIRECTORY_KEY");
+        if (saved == null && !string.IsNullOrWhiteSpace(path))
         {
             try { secret = await System.IO.File.ReadAllTextAsync(path, HttpContext.RequestAborted); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -21,19 +30,9 @@ public sealed partial class HolyArrsController
         }
         secret = secret?.Trim();
         if (string.IsNullOrEmpty(secret) || secret.Any(c => c < 33 || c > 126))
-            throw new Failure(503, "HOLYARRS_DIRECTORY_KEY_FILE oder HOLYARRS_DIRECTORY_KEY für die Kontoprüfung im Jellyfin-Container einrichten.");
+            throw new Failure(503, "Bitte im Jellyfin-Dashboard unter Plugins → HolyArrs URL und API-Schlüssel speichern.");
 
-        async Task<JsonElement> ReadDirectory(string route)
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(root, route));
-            request.Headers.Add("X-Api-Key", secret);
-            using var response = await Http.SendAsync(request, HttpContext.RequestAborted);
-            if (!response.IsSuccessStatusCode)
-                throw new Failure(503, $"HolyArrs-Kontoprüfung fehlgeschlagen (HTTP {(int)response.StatusCode}). Besitzer-Schlüssel mit admin-Bereich und interne URL prüfen.");
-            return await response.Content.ReadFromJsonAsync<JsonElement>(HttpContext.RequestAborted);
-        }
-
-        var servers = (await ReadDirectory("users/media-accounts")).GetProperty("servers");
+        var servers = (await ReadDirectory(root, "users/media-accounts", secret)).GetProperty("servers");
         long? linked = null;
         bool found = false;
         foreach (var server in servers.EnumerateArray())
@@ -52,7 +51,7 @@ public sealed partial class HolyArrsController
         if (!found) throw new Failure(409, "Jellyfin-ID nicht gefunden. In HolyArrs den richtigen Jellyfin-Medienserver verbinden und aktivieren.");
         if (linked is not > 0) throw new Failure(409, "Keine Verknüpfung. In HolyArrs unter Personen → Server-Konto das bestehende Konto mit Jellyfin verbinden.");
 
-        var users = (await ReadDirectory("users")).GetProperty("users");
+        var users = (await ReadDirectory(root, "users", secret)).GetProperty("users");
         bool active = false;
         foreach (var person in users.EnumerateArray())
         {

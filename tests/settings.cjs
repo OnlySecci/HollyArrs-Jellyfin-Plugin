@@ -1,0 +1,42 @@
+const {JSDOM} = require('jsdom');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {window:w} = new JSDOM(readFileSync('config.html','utf8'), {runScripts:'outside-only'});
+const one = selector=>w.document.querySelector(selector);
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const calls=[];
+let saved=false;
+w.ApiClient={accessToken:()=>'session',getUrl:path=>path};
+w.fetch=async(path,options)=>{
+  calls.push({path,...options});
+  assert.equal(options.headers.Authorization,'MediaBrowser Token="session"');
+  if(options.method==='POST') saved=true;
+  if(options.method==='DELETE') saved=false;
+  return {ok:true,json:async()=>path.endsWith('/Options') ? {account:'Member',allowed:true} :
+    {url:'http://holyarrs:6262',saved,environment:!saved}};
+};
+w.confirm=()=>true;
+w.eval(one('script').textContent);
+(async()=>{
+  one('#haSettings').dispatchEvent(new w.Event('pageshow'));
+  await tick();
+  assert.equal(one('#haUrl').value,'http://holyarrs:6262');
+  assert.equal(one('#haKey').type,'password');
+  assert.equal(one('#haClear').hidden,true);
+  one('#haKey').value='example-only';
+  one('form').requestSubmit();
+  await tick();
+  assert.equal(calls.at(-1).method,'POST');
+  assert.equal(calls.at(-1).path,'HolyArrs/Settings');
+  assert.equal(JSON.parse(calls.at(-1).body).apiKey,'example-only');
+  assert.equal(one('#haKey').value,'');
+  assert.equal(one('#haClear').hidden,false);
+  one('#haCheck').click();
+  await tick();
+  assert.match(one('#haInfo').textContent,/Member/);
+  one('#haClear').click();
+  await tick();
+  assert.equal(calls.at(-1).method,'DELETE');
+  assert.equal(one('#haClear').hidden,true);
+  console.log('Dashboard settings OK');
+})().catch(e=>{console.error(e); process.exitCode=1;});

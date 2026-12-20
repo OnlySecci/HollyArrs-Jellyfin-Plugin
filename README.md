@@ -2,7 +2,7 @@
 
 # HolyArrs für Jellyfin
 
-[English](README.en.md) · [Docker einrichten](docs/docker.md) · [Plugin herunterladen](packages/HolyArrs-2.0.0.0.zip) · [Änderungen](CHANGELOG.md)
+[English](README.en.md) · [Docker einrichten](docs/docker.md) · [Plugin herunterladen](packages/HolyArrs-2.1.0.0.zip) · [Änderungen](CHANGELOG.md)
 
 ![Jellyfin 12.4](https://img.shields.io/badge/Jellyfin-12.4-00a4dc)
 ![HolyArrs 1.4.11](https://img.shields.io/badge/HolyArrs-1.4.11-7855ed)
@@ -27,7 +27,7 @@ Der Dialog zeigt vor dem Absenden den HolyArrs-Kontonamen. Kontrolliere ihn beim
 
 ## Installation
 
-**Umstieg auf 2.0** — Vor dem Update [Konten verknüpfen und Jellyfin konfigurieren](docs/docker.md). Ab dieser Version sind `HOLYARRS_JELLYFIN_URL` und ein separater Besitzer-Schlüssel für die Kontoprüfung erforderlich. Ohne diese Angaben bleiben Anfragen gesperrt.
+**Ab 2.1** speicherst du URL und API-Schlüssel direkt in Jellyfin. Bei funktionierender Proxy-Anmeldung sind dafür keine Änderungen am Container nötig. Die [Docker-Anleitung](docs/docker.md) erklärt die erste Einrichtung und den optionalen Betrieb mit Umgebungsvariablen.
 
 1. In Jellyfin **Dashboard → Plugins → Repositories** öffnen und ein Repository namens **HolyArrs** hinzufügen.
 2. Diese URL eintragen. 
@@ -37,10 +37,11 @@ Der Dialog zeigt vor dem Absenden den HolyArrs-Kontonamen. Kontrolliere ihn beim
    ```
 
 3. Im Katalog **HolyArrs** installieren und Jellyfin neu starten.
-4. Unter **Plugins → HolyArrs → Mein Konto prüfen** den angezeigten Kontonamen bestätigen.
-5. Jellyfin Web neu laden und die Suche öffnen. Bei Bedarf den Browser-Cache leeren.
+4. Als Jellyfin-Administrator **Dashboard → Plugins → HolyArrs** öffnen. Die interne HolyArrs-Basis-URL und einen eigenen API-Schlüssel des HolyArrs-Besitzers mit Bereich `admin` eintragen. **Prüfen und speichern** wählen.
+5. **Gespeicherte Verbindung und mein Konto prüfen** anklicken und den Namen kontrollieren. Bei bereits funktionierender Docker-Konfiguration kannst du die Eingabefelder unverändert lassen.
+6. Jellyfin Web neu laden und die Suche öffnen. Bei Bedarf den Browser-Cache leeren.
 
-**Manuell oder bei privatem Repository** das [Plugin-ZIP](packages/HolyArrs-2.0.0.0.zip) herunterladen. Die DLL im offiziellen Jellyfin-Container unter `/config/plugins/HolyArrs/` ablegen und den Container neu starten. Der Pfad kann bei anderen Images abweichen. Für den manuellen Weg ist kein Installationsskript nötig.
+**Manuell oder bei privatem Repository** das [Plugin-ZIP](packages/HolyArrs-2.1.0.0.zip) herunterladen. Die DLL im offiziellen Jellyfin-Container unter `/config/plugins/HolyArrs/` ablegen und den Container neu starten. Der Pfad kann bei anderen Images abweichen. Für den manuellen Weg ist kein Installationsskript nötig.
 
 ## Kompatibilität
 

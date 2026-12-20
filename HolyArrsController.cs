@@ -80,30 +80,31 @@ public sealed partial class HolyArrsController(IMemoryCache cache) : ControllerB
     {
         if (!Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var uid) || uid == Guid.Empty
             || User.FindFirst("Jellyfin-IsApiKey")?.Value != "False") return Unauthorized();
-        var configured = Environment.GetEnvironmentVariable("HOLYARRS_JELLYFIN_URL");
-        var url = configured?.Trim();
-        
-        if (!Uri.TryCreate(url?.TrimEnd('/') + "/api/v1/", UriKind.Absolute, out var root)
-            || root.Scheme is not ("http" or "https") || root.UserInfo + root.Query + root.Fragment != "")
-            return StatusCode(503, new { error = "HOLYARRS_JELLYFIN_URL im Jellyfin-Container einrichten. Die Kontoprüfung benötigt eine feste Basis-URL." });
+        (string? Url, string? ApiKey, Guid Revision) config;
+        try { config = Store.Read(); }
+        catch (Exception e) when (StorageError(e)) { return StorageFailure(); }
+        var url = BaseUrl(config.Url);
+        if (url == null)
+            return StatusCode(503, new { error = "Unter Plugins → HolyArrs URL und API-Schlüssel speichern." });
+        var root = new Uri(url, "api/v1/");
         var stage = "Kontoprüfung";
         try
         {
-            var linkKey = ("HolyArrs-link", root, uid);
+            var linkKey = ("HolyArrs-link", root, uid, config.Revision);
             var write = Microsoft.AspNetCore.Http.HttpMethods.IsPost(Request.Method);
             var fresh = !cache.TryGetValue(linkKey, out long expected) || write;
             if (fresh)
             {
                 cache.Remove(linkKey);
-                expected = await VerifyLink(root, uid);
+                expected = await VerifyLink(root, uid, config.ApiKey);
                 cache.Set(linkKey, expected, TimeSpan.FromSeconds(15));
             }
-            var key = ("HolyArrs", root, uid, expected);
+            var key = ("HolyArrs", root, uid, expected, config.Revision);
             stage = "Anmeldung";
             var session = await cache.GetOrCreateAsync(key, async entry =>
             {
                 // Never start a new proxy session using a cached directory result.
-                if (!fresh && await VerifyLink(root, uid) != expected)
+                if (!fresh && await VerifyLink(root, uid, config.ApiKey) != expected)
                     throw new Failure(409, "Kontozuordnung geändert. Suche erneut öffnen.");
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);
                 using var login = new HttpRequestMessage(HttpMethod.Post, new Uri(root, "auth/forward/login"));
