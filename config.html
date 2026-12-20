@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de"><head><title>HolyArrs</title></head><body>
+<div id="haSettings" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button">
+<div data-role="content"><div class="content-primary">
+<h2>HolyArrs</h2>
+<p>Verwende die interne Adresse aus Sicht des Jellyfin-Containers. Die Anmeldung erfolgt über die Jellyfin-ID. Richte zuerst die vertrauenswürdige Proxy-Anmeldung in HolyArrs ein.</p>
+<form id="haForm"><div class="inputContainer">
+<input is="emby-input" label="HolyArrs-URL" id="haUrl" type="url" placeholder="http://holyarrs:6262" required>
+</div><button is="emby-button" type="submit" class="raised button-submit block"><span>Speichern</span></button>
+<button is="emby-button" type="button" class="raised block" id="haCheck"><span>Gespeicherte Verbindung testen</span></button>
+<p id="haInfo" role="status"></p></form></div></div>
+<script>
+(function(){
+ const id='fb82b7da-765d-40e5-9547-463bd19a5cf3', page=document.querySelector('#haSettings');
+ const url=page.querySelector('#haUrl'), info=page.querySelector('#haInfo');
+ page.addEventListener('pageshow',async()=>{
+   try { url.value=(await ApiClient.getPluginConfiguration(id)).ServerUrl || ''; }
+   catch { info.textContent='Einstellungen konnten nicht geladen werden.'; }
+ });
+ page.querySelector('form').onsubmit=async e=>{
+   e.preventDefault();
+   try {
+     const target=new URL(url.value);
+     if(!['http:','https:'].includes(target.protocol)||target.username||target.password||target.search||target.hash) throw Error();
+     const config=await ApiClient.getPluginConfiguration(id);
+     config.ServerUrl=url.value.trim();
+     await ApiClient.updatePluginConfiguration(id, config);
+     info.textContent='Gespeichert. Eine Container-Variable hat Vorrang.';
+   } catch { info.textContent='Speichern fehlgeschlagen. Bitte prüfe die URL.'; }
+ };
+ page.querySelector('#haCheck').onclick=async()=>{
+   info.textContent='Verbindung wird geprüft …';
+   try {const data=await ApiClient.getJSON(ApiClient.getUrl('HolyArrs/Options'));
+     info.textContent='Verbunden als '+data.account+(data.allowed?' · Anfragen erlaubt':' · Keine Anfragerechte');
+   } catch {info.textContent='Keine Verbindung. Adresse, Proxy-Freigabe und Kontoverknüpfung prüfen.';}
+ };
+})();
+</script></div></body></html>

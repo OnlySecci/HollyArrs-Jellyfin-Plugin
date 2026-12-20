@@ -1,0 +1,13 @@
+---
+name: "HolyArrs"
+guid: "fb82b7da-765d-40e5-9547-463bd19a5cf3"
+version: "1.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Film- und Serienanfragen über HolyArrs"
+description: "Erweitert die Jellyfin-Websuche um persönliche HolyArrs-Anfragen."
+category: "General"
+owner: "OnlySecci"
+artifacts:
+- "Jellyfin.Plugin.HolyArrs.dll"
+changelog: "Erste Version für Jellyfin 12.4."
