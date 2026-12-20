@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0.0
+
+- **Migration required** before upgrading. Set HOLYARRS_JELLYFIN_URL and mount a dedicated HolyArrs owner key for directory checks. See [Docker setup](docs/docker.md).
+- Verify active Jellyfin links before login and reject conflicting or mismatched accounts.
+- Hide single-choice quality controls and delegate default quality, folders and both copies to HolyArrs.
+
 ## 1.1.0.0
 
 - Display movie and TV posters in a dedicated HolyArrs row inside the regular Jellyfin Web search.

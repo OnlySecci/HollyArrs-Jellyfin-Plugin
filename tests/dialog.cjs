@@ -12,7 +12,7 @@ w.fetch = async (path,options) => {
   assert.equal(options.headers.Authorization, 'MediaBrowser Token="test"');
   if (options.body) sent=JSON.parse(options.body);
   if (path.endsWith('q=Alt')) await new Promise(resolve=>old.push(resolve));
-  const data=path.endsWith('Options') ? {allowed:true,account:'Tester',qualities:{show:[{id:'standard'}]},
+  const data=path.endsWith('Options') ? {allowed:true,account:'Tester',qualities:{movie:[{id:'own-hd',name:'HD'},{id:'4k'}],show:[{id:'standard'}]},
     folders:[{kind:'show',id:7,path:'/series'},{kind:'movie',id:8,path:'/movies'}]} :
     {movies:[{name:'Existing',title_id:5,ids:{tmdb:'1'}},{name:'Dark Night',ids:{tmdb:'2'}},{name:'Pending',ask:{mine:true},ids:{tmdb:'3'}}],
      shows:[{name:path.endsWith('q=Alt')?'Alt':'Dark',ids:{tmdb:'70523'},poster:'https://image.tmdb.org/t/p/w500/demo.jpg'}]};
@@ -43,19 +43,23 @@ function type(q){
   assert.equal(one('.haState').textContent,'Angefordert');
   assert.match(one('img').src,/w342/);
   one('.haLaunch').click();
-  const folder=one('option[value="7"]').parentElement;
-  assert.equal(folder.options.length,2);
-  folder.value='7';
+  assert.equal(one('dialog select'),null);
+  assert(!one('dialog').textContent.includes('/series'));
   one('label input').value='2, 3x5, 3x5';
   one('dialog button.primary').click();
   await wait(10);
-  assert.deepEqual(sent,{kind:'show',id:'tmdb:70523',library_folder_id:7,quality:'standard',seasons:[2],episodes:[{season:3,episodes:[5]}]});
+  assert.deepEqual(sent,{kind:'show',id:'tmdb:70523',seasons:[2],episodes:[{season:3,episodes:[5]}]});
   one('dialog button').click();
   assert.equal(one('.haCard .haState').textContent,'Angefordert');
   one('.haLaunch').click();
+  const choices=one('dialog select');
+  assert.equal(choices.options.length,2);
+  assert.equal(choices.value,'own-hd');
+  assert.equal(choices.options[0].text,'HD · Vorgabe');
+  choices.value='4k';
   one('dialog button.primary').click();
   await wait(10);
-  assert.equal(sent.kind,'movie');
+  assert.deepEqual(sent,{kind:'movie',id:'tmdb:2',quality:'4k'});
   assert.equal(sent.id,'tmdb:2');
   type('');
   assert.equal(one('.haSection'),null);

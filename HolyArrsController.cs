@@ -1,7 +1,6 @@
 using System.Net.Http.Json;
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,12 +9,11 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Jellyfin.Plugin.HolyArrs;
 
 public record EpisodeSet(int Season, int[] Episodes);
-public record Ask(string Kind, string Id, string? Quality, int[]? Seasons, EpisodeSet[]? Episodes,
-    [property: JsonPropertyName("library_folder_id")] long LibraryFolderId = 0);
+public record Ask(string Kind, string Id, string? Quality, int[]? Seasons, EpisodeSet[]? Episodes);
 
 [ApiController, Authorize, Route("HolyArrs")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
+public sealed partial class HolyArrsController(IMemoryCache cache) : ControllerBase
 {
     private static readonly HttpClient Http = new(new SocketsHttpHandler
     {
@@ -49,9 +47,7 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
         var permissions = me.GetProperty("perms").EnumerateArray().Select(x => x.GetString()).ToArray();
         var allowed = permissions.Contains("ask") || permissions.Contains("ask_four_k");
         JsonElement? qualities = allowed ? (await api("asks/limit", null)).GetProperty("qualities") : null;
-        JsonElement? folders = allowed && permissions.Contains("manage_library")
-            ? (await api("library-folders", null)).GetProperty("library_folders") : null;
-        return new { allowed, qualities, folders, account = me.GetProperty("name") };
+        return new { allowed, qualities, account = me.GetProperty("name") };
     });
 
     [HttpPost("Ask"), Consumes("application/json"), RequestSizeLimit(32768)]
@@ -59,14 +55,23 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
     {
         if (ask.Kind is not ("movie" or "show") || string.IsNullOrEmpty(ask.Id)
             || !Regex.IsMatch(ask.Id, ask.Kind == "movie" ? @"^tmdb:[0-9]{1,15}\z" : @"^((tmdb|tvdb|tvmaze):[0-9]{1,15}|imdb:tt[0-9]{1,15})\z")
-            || ask.LibraryFolderId < 0 || ask.Quality?.Length > 40
+            || ask.Quality?.Length > 40
             || (ask.Kind == "movie" && (ask.Seasons?.Length > 0 || ask.Episodes?.Length > 0))
             || ask.Seasons?.Any(x => x < 0) == true
             || ask.Episodes?.Any(x => x is null || x.Season < 0 || x.Episodes is not { Length: > 0 } || x.Episodes.Any(e => e < 1)) == true)
             return Task.FromResult<IActionResult>(BadRequest());
         return Run(async api =>
         {
-            var result = await api("asks", ask);
+            var choices = (await api("asks/limit", null)).GetProperty("qualities").GetProperty(ask.Kind);
+            if (choices.GetArrayLength() == 0 || (!string.IsNullOrEmpty(ask.Quality) &&
+                !choices.EnumerateArray().Any(x => x.GetProperty("id").GetString() == ask.Quality)))
+                throw new Failure(403, "Qualität nicht mehr verfügbar. Bitte die Suche aktualisieren.");
+            // Rebuild the body: no client-controlled folder, user or permissions.
+            var payload = new Dictionary<string, object> { ["kind"] = ask.Kind, ["id"] = ask.Id };
+            if (!string.IsNullOrEmpty(ask.Quality)) payload["quality"] = ask.Quality;
+            if (ask.Seasons?.Length > 0) payload["seasons"] = ask.Seasons;
+            if (ask.Episodes?.Length > 0) payload["episodes"] = ask.Episodes;
+            var result = await api("asks", payload);
             return new { already = result.TryGetProperty("already", out var flag) && flag.ValueKind == JsonValueKind.True };
         });
     }
@@ -76,17 +81,30 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
         if (!Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var uid) || uid == Guid.Empty
             || User.FindFirst("Jellyfin-IsApiKey")?.Value != "False") return Unauthorized();
         var configured = Environment.GetEnvironmentVariable("HOLYARRS_JELLYFIN_URL");
-        var url = (configured ?? Plugin.Instance?.Configuration.ServerUrl)?.Trim();
-        var source = configured != null && User.IsInRole("Administrator") ? " (HOLYARRS_JELLYFIN_URL aktiv)" : "";
+        var url = configured?.Trim();
+        
         if (!Uri.TryCreate(url?.TrimEnd('/') + "/api/v1/", UriKind.Absolute, out var root)
             || root.Scheme is not ("http" or "https") || root.UserInfo + root.Query + root.Fragment != "")
-            return StatusCode(503, new { error = "HolyArrs-URL im Plugin einrichten." });
-        var key = ("HolyArrs", root, uid);
-        var stage = "Anmeldung";
+            return StatusCode(503, new { error = "HOLYARRS_JELLYFIN_URL im Jellyfin-Container einrichten. Die Kontoprüfung benötigt eine feste Basis-URL." });
+        var stage = "Kontoprüfung";
         try
         {
+            var linkKey = ("HolyArrs-link", root, uid);
+            var write = Microsoft.AspNetCore.Http.HttpMethods.IsPost(Request.Method);
+            var fresh = !cache.TryGetValue(linkKey, out long expected) || write;
+            if (fresh)
+            {
+                cache.Remove(linkKey);
+                expected = await VerifyLink(root, uid);
+                cache.Set(linkKey, expected, TimeSpan.FromSeconds(15));
+            }
+            var key = ("HolyArrs", root, uid, expected);
+            stage = "Anmeldung";
             var session = await cache.GetOrCreateAsync(key, async entry =>
             {
+                // Never start a new proxy session using a cached directory result.
+                if (!fresh && await VerifyLink(root, uid) != expected)
+                    throw new Failure(409, "Kontozuordnung geändert. Suche erneut öffnen.");
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30);
                 using var login = new HttpRequestMessage(HttpMethod.Post, new Uri(root, "auth/forward/login"));
                 login.Headers.Add("Remote-User", "jf-" + uid.ToString("N"));
@@ -151,9 +169,18 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
                 }
                 return await res.Content.ReadFromJsonAsync<JsonElement>();
             }
-            return new JsonResult(await action(Call), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var identity = await Call("auth/me", null);
+            if (identity.GetProperty("id").GetInt64() != expected ||
+                identity.GetProperty("auth_method").GetString() != "forward_auth" ||
+                identity.GetProperty("via").GetString() != "session")
+            {
+                cache.Remove(key);
+                cache.Remove(linkKey);
+                throw new Failure(409, "HolyArrs-Sitzung passt nicht zum verknüpften Konto. Proxy und Jellyfin-ID prüfen.");
+            }
+            return new JsonResult(await action((path, body) => path == "auth/me" ? Task.FromResult(identity) : Call(path, body)), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         }
-        catch (Failure e) { return StatusCode(e.Code, new { error = $"{stage}{source} · {e.Message}" }); }
+        catch (Failure e) { return StatusCode(e.Code, new { error = $"{stage} · {e.Message}" }); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or CookieException or InvalidOperationException or KeyNotFoundException or NotSupportedException)
         {
             var hint = e switch
@@ -164,7 +191,7 @@ public sealed class HolyArrsController(IMemoryCache cache) : ControllerBase
                 HttpRequestException => "Keine HTTP-Verbindung. IP, Port und Erreichbarkeit aus dem Jellyfin-Container prüfen.",
                 _ => "Unerwartete Antwort. HolyArrs-Basis-URL ohne /downloads oder /api/v1 und API-Version prüfen."
             };
-            return StatusCode(502, new { error = $"{stage}{source} · {hint}" });
+            return StatusCode(502, new { error = $"{stage} · {hint}" });
         }
     }
 }

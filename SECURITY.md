@@ -6,8 +6,8 @@ Report security issues privately to the maintainer. If GitHub offers **Security 
 
 - Trust only the dedicated address of the Jellyfin service. A trusted peer can assert another user's identity. Do not use a shared NAT address or proxy. Strip incoming `Remote-User`, `Remote-Name` and `Remote-Jellyfin-Id` headers at public ingress.
 - Use an isolated service network or HTTPS. Keep TLS certificate validation enabled. The configured HolyArrs server receives the user's ID and, when compatible, display name.
-- A Jellyfin administrator controls the target URL. Only trusted administrators should have access. Do not embed credentials in URLs.
-- Automatic joining lets new Jellyfin users create HolyArrs accounts. Review default permissions first. Imported users must activate the Jellyfin link before using this plugin.
+- Only the deployment environment controls the target URL. Protect the mounted owner key. It has admin privileges beyond the two directory GET requests the plugin makes with it. Use a dedicated key and revoke it if exposed. Do not embed credentials in URLs.
+- The plugin checks active server links before proxy login, compares the resulting session ID with the expected HolyArrs account and rechecks the directory before every submission. Read-only lookups may reuse the result for 15 seconds. The check and proxy login are separate calls. An incorrect media ID header or a concurrent change can still create an account if joining is enabled. Disable joining after onboarding to enforce this restriction on the HolyArrs server.
 - Only authenticated Jellyfin users may search or submit requests. Server API keys are rejected. The client script is public and contains no credentials.
 - The plugin keeps the HolyArrs session cookie and CSRF value in server memory for up to 30 minutes per user and endpoint. Signing out of Jellyfin does not revoke that upstream session. Revoke sessions in HolyArrs if necessary.
 - The integration cannot complete interactive 2FA challenges. Keep account protections in place.

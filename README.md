@@ -2,7 +2,7 @@
 
 # HolyArrs für Jellyfin
 
-[English](README.en.md) · [Docker einrichten](docs/docker.md) · [Plugin herunterladen](packages/HolyArrs-1.1.0.0.zip) · [Änderungen](CHANGELOG.md)
+[English](README.en.md) · [Docker einrichten](docs/docker.md) · [Plugin herunterladen](packages/HolyArrs-2.0.0.0.zip) · [Änderungen](CHANGELOG.md)
 
 ![Jellyfin 12.4](https://img.shields.io/badge/Jellyfin-12.4-00a4dc)
 ![HolyArrs 1.4.11](https://img.shields.io/badge/HolyArrs-1.4.11-7855ed)
@@ -18,8 +18,8 @@ Dieses Community-Plugin ist ein unabhängiges Projekt von [OnlySecci](https://gi
 | --- | --- |
 | Film | Bereits vorhandene Filme werden ausgeblendet. Offene Standardanfragen erscheinen als „Angefordert“. |
 | Serie | Feld leer lassen für die ganze Serie. Mit `1, 2, 3x5` wählst du Staffel 1 und 2 sowie Folge 5 der dritten Staffel. |
-| Qualität | HolyArrs liefert die für das Konto verfügbaren Profile. |
-| Zielordner | Mit `manage_library` kannst du passende beschreibbare Bibliotheksordner wählen. Sonst gilt der Standard von HolyArrs. |
+| Qualität | Eine erlaubte Qualität wird automatisch verwendet. Bei mehreren steht die HolyArrs-Vorgabe zuerst. |
+| Zielordner | HolyArrs bestimmt den persönlichen Ordner automatisch. Auch „Immer beide Kopien“ bleibt in HolyArrs. |
 
 Die Suche übermittelt Suchbegriffe nach einer kurzen Tipp-Pause automatisch an HolyArrs, sofern das Konto Anfragen stellen darf. Der Browser lädt Poster direkt von unterstützten Bildanbietern. [Datenschutzhinweise](SECURITY.md#search-privacy)
 
@@ -27,26 +27,26 @@ Der Dialog zeigt vor dem Absenden den HolyArrs-Kontonamen. Kontrolliere ihn beim
 
 ## Installation
 
-**Vor der ersten Anfrage** die [Verknüpfung mit HolyArrs](docs/docker.md) einrichten. Bereits importierte Benutzer müssen ihren Zugang zuvor einmal über die Jellyfin-Anmeldung in HolyArrs aktivieren. Andernfalls kann ein zweites Konto entstehen.
+**Umstieg auf 2.0** — Vor dem Update [Konten verknüpfen und Jellyfin konfigurieren](docs/docker.md). Ab dieser Version sind `HOLYARRS_JELLYFIN_URL` und ein separater Besitzer-Schlüssel für die Kontoprüfung erforderlich. Ohne diese Angaben bleiben Anfragen gesperrt.
 
 1. In Jellyfin **Dashboard → Plugins → Repositories** öffnen und ein Repository namens **HolyArrs** hinzufügen.
-2. Diese URL eintragen. Sie funktioniert, sobald das GitHub-Repository öffentlich lesbar ist.
+2. Diese URL eintragen. 
 
    ```text
    https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/manifest.json
    ```
 
 3. Im Katalog **HolyArrs** installieren und Jellyfin neu starten.
-4. Unter **Plugins → HolyArrs** die interne HolyArrs-URL speichern und die Verbindung testen. Beispiel für ein gemeinsames Docker-Netzwerk ist `http://holyarrs:6262`.
+4. Unter **Plugins → HolyArrs → Mein Konto prüfen** den angezeigten Kontonamen bestätigen.
 5. Jellyfin Web neu laden und die Suche öffnen. Bei Bedarf den Browser-Cache leeren.
 
-**Manuell oder bei privatem Repository** das [Plugin-ZIP](packages/HolyArrs-1.1.0.0.zip) herunterladen. Die DLL im offiziellen Jellyfin-Container unter `/config/plugins/HolyArrs/` ablegen und den Container neu starten. Der Pfad kann bei anderen Images abweichen. Für den manuellen Weg ist kein Installationsskript nötig.
+**Manuell oder bei privatem Repository** das [Plugin-ZIP](packages/HolyArrs-2.0.0.0.zip) herunterladen. Die DLL im offiziellen Jellyfin-Container unter `/config/plugins/HolyArrs/` ablegen und den Container neu starten. Der Pfad kann bei anderen Images abweichen. Für den manuellen Weg ist kein Installationsskript nötig.
 
 ## Kompatibilität
 
-Getestet mit Jellyfin Server 12.4.0, HolyArrs 1.4.11 und .NET 10. Der Suchbutton ist für die klassische, vom Server ausgelieferte Jellyfin-Weboberfläche vorgesehen. Native TV-Apps, separat gehostete Webclients und alternative Oberflächen wie Jellyfin Vue erhalten ihn nicht automatisch. Zusätzliche Zwei-Faktor-Abfragen von HolyArrs werden aktuell nicht unterstützt.
+Getestet mit Jellyfin Server 12.4.0, HolyArrs 1.4.11 und .NET 10. Die Ergebnisreihe ist für die klassische, vom Server ausgelieferte Jellyfin-Weboberfläche vorgesehen. Native TV-Apps, separat gehostete Webclients und alternative Oberflächen wie Jellyfin Vue erhalten ihn nicht automatisch. Zusätzliche Zwei-Faktor-Abfragen von HolyArrs werden aktuell nicht unterstützt.
 
-Die Anmeldung nutzt die Jellyfin-ID und einen vertrauenswürdigen Proxy. Ein gemeinsamer Admin-Schlüssel ist nicht erforderlich. Lies vorab die [Sicherheitshinweise](SECURITY.md).
+Die Anmeldung nutzt die Jellyfin-ID und einen vertrauenswürdigen Proxy. Der Besitzer-Schlüssel wird ausschließlich für die Zuordnungsprüfung verwendet. Die Anfragen laufen mit der persönlichen Sitzung. Lies vorab die [Sicherheitshinweise](SECURITY.md).
 
 ## Entwicklung und Hilfe
 

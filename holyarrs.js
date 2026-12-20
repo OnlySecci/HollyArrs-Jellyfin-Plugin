@@ -109,11 +109,11 @@
       results.append(label);
     }
     const qualities = options.qualities?.[type] || [];
-    const quality = select(qualities.map(x => [x.id,x.name || (x.id === 'standard' ? 'Standard' : x.id)]));
-    if (qualities.length) field('Qualität', quality);
-    const folders = (options.folders || []).filter(f => f.kind === type && !f.look_only);
-    const folder = select([['','Standard von HolyArrs'], ...folders.map(f => [f.id, f.label ? f.label+' · '+f.path : f.path])]);
-    if (folders.length) field('Zielordner',folder);
+    const quality = select(qualities.map((x,index) => {
+      const name = x.name || ({standard:'Standard','4k':'4K'}[x.id] || x.id);
+      return [x.id, index ? name : name+' · Vorgabe'];
+    }));
+    if (qualities.length > 1) field('Qualität', quality);
     const range = element('input');
     if (type === 'show') {
       range.placeholder = 'z. B. 1, 2, 3x5';
@@ -124,7 +124,9 @@
     send.onclick = async () => {
       send.disabled = back.disabled = true;
       try {
-        const payload = {kind:type,id,quality:quality.value,library_folder_id:Number(folder.value)};
+        const payload = {kind:type,id};
+        // Omit the default so HolyArrs resolves the current personal rules.
+        if (quality.selectedIndex > 0) payload.quality = quality.value;
         if (type === 'show') Object.assign(payload,parts(range.value));
         note.textContent = 'Anfrage wird gesendet …';
         const result = await api('Ask', payload);
@@ -172,7 +174,9 @@
       badge.style.cssText = 'top:auto;bottom:.5rem';
       node.firstChild.append(badge);
     }
-    if (item.ask && type === 'movie') {
+    if (!options.qualities?.[type]?.length) {
+      node.append(element('span','Keine Qualität freigegeben','haState'));
+    } else if (item.ask && type === 'movie') {
       node.append(element('span','Angefordert','haState'));
     } else {
       const button = element('button',existing ? 'Fehlende Folgen' : 'Anfordern','haLaunch');
@@ -265,7 +269,8 @@
     row.timer = setTimeout(async () => {
       try {
         const options = await api('Options',null,signal);
-        if (!options.allowed || signal.aborted) return;
+        if (signal.aborted) return;
+        if (!options.allowed) throw Error('Für dieses HolyArrs-Konto sind keine Anfragen freigegeben.');
         const answers = await Promise.allSettled(['movie','show'].map(type =>
           api('Search?kind='+type+'&q='+encodeURIComponent(query),null,signal)));
         if (signal.aborted || input.value.trim() !== query || client.getCurrentUserId() !== user) return;

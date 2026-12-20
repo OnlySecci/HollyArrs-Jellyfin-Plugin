@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/thumb.png",
     "versions": [
       {
+        "version": "2.0.0.0",
+        "targetAbi": "12.4.0.0",
+        "changelog": "Migration erforderlich. Kontoprüfung mit HOLYARRS_DIRECTORY_KEY_FILE und HOLYARRS_JELLYFIN_URL, persönliche Qualitäten und automatische Ordner.",
+        "sourceUrl": "https://raw.githubusercontent.com/OnlySecci/HollyArrs-Jellyfin-Plugin/main/packages/HolyArrs-2.0.0.0.zip",
+        "checksum": "d621d2ed326a5043416751d2dd412534",
+        "timestamp": "2026-12-20T20:29:52Z"
+      },
+      {
         "version": "1.1.0.0",
         "targetAbi": "12.4.0.0",
         "changelog": "Eigene HolyArrs-Reihe mit Film- und Serienpostern in der Jellyfin-Suche.",

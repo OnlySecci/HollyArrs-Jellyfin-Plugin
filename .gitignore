@@ -5,3 +5,7 @@ obj/
 *.zip
 !packages/*.zip
 node_modules/
+
+*.key
+.env
+secrets/

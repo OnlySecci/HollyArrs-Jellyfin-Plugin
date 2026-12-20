@@ -1,66 +1,64 @@
 # Jellyfin und HolyArrs im Container
 
-[Zurück zur Übersicht](../README.md) · [English setup](../README.en.md)
+[Übersicht](../README.md) · [English setup](../README.en.md)
 
-Jellyfin übermittelt die ID des angemeldeten Benutzers an HolyArrs. HolyArrs muss der Quelladresse des Jellyfin-Containers vertrauen. Jeder Dienst, der unter dieser Adresse Anfragen stellen kann, könnte Benutzeridentitäten angeben. Verwende eine feste, ausschließlich Jellyfin zugewiesene IP in einem privaten Netzwerk. Bei gemeinsamem NAT, Host-Netzwerk oder einem vorgeschalteten Proxy mit geteilter IP ist dieses Beispiel ungeeignet.
+## 1. Umstieg von 1.x
 
-## 1. Benutzer vorbereiten
+Ab 2.0 benötigt Jellyfin zwei Angaben im Container. Die bisher im Dashboard gespeicherte URL wird ignoriert. Solange die Kontoprüfung nicht funktioniert, bleiben Anfragen gesperrt. Die normale Jellyfin-Suche funktioniert weiter.
 
-Jellyfin in HolyArrs als Anmeldemethode einrichten. Importierte Benutzer melden sich einmal direkt über **Jellyfin** bei HolyArrs an. Prüfe, ob das richtige aktive Konto mit der Jellyfin-ID verknüpft ist. Das gilt auch für das Konto, mit dem du die Verbindung testest.
-
-Die Einstellung `ALLOW_JOIN=true` erlaubt auch neuen Jellyfin-Benutzern, ein HolyArrs-Mitgliedskonto anzulegen. Prüfe vorab die Standardrechte für neue Mitglieder. Wenn das nicht erwünscht ist, diese Konfiguration nicht übernehmen. Bei deaktiviertem Beitritt funktionieren nur bestehende Proxy-Verknüpfungen. Ein bereits anderweitig verwendeter Proxy-Issuer kann zu Konflikten führen.
-
-## 2. Docker Compose ergänzen
-
-Der folgende Ausschnitt zeigt ausschließlich die ergänzenden Einstellungen für zwei bestehende Dienste. Behalte deine Images, Ports, Volumes und bisherigen Netzwerke bei. Passe Dienstnamen, freie Adressen und den HTTPS-Namen des Ausstellers an. Der Aussteller ist eine stabile Kennung. Das Beispiel verwendet ein privates Netzwerk zwischen den Diensten. Für Metadaten braucht HolyArrs weiterhin sein bestehendes Netzwerk mit Internetzugang.
+1. In HolyArrs unter **Personen → Server-Konto** für jedes bestehende, aktive Konto den passenden Jellyfin-Benutzer zuordnen. Das gilt auch für den Besitzer. Kein zweites Konto für denselben Benutzer anlegen. Die in HolyArrs hinterlegte Jellyfin-Verbindung muss die Benutzerliste lesen können.
+2. Als HolyArrs-Besitzer einen separaten API-Schlüssel mit dem Bereich `admin` erstellen. Der Schlüssel ist privilegiert. Das Plugin verwendet ihn nur für zwei Lesezugriffe auf `users/media-accounts` und `users`. Gib ihn keinem Benutzer und poste ihn nicht in Logs oder Issues.
+3. Den Schlüssel allein in die Datei `holyarrs-directory.key` neben der Compose-Datei schreiben. Nur dem benötigten Benutzer Leserechte geben. Stelle sicher, dass die Jellyfin-Container-UID sie lesen kann. Die Datei schreibgeschützt einbinden und aus der Versionsverwaltung heraushalten.
+4. Die folgenden Einträge im vorhandenen Jellyfin-Dienst ergänzen. Bereits vorhandene Volumes und Variablen beibehalten. Die URL an dein internes Netzwerk anpassen.
 
 ```yaml
 services:
   jellyfin:
-    networks:
-      default: {}
-      requests:
-        ipv4_address: 172.30.91.10
     environment:
-      HOLYARRS_JELLYFIN_URL: "http://holyarrs-intern:6262"
+      HOLYARRS_JELLYFIN_URL: "http://holyarrs:6262"
+      HOLYARRS_DIRECTORY_KEY_FILE: "/run/secrets/holyarrs-directory"
+    volumes:
+      - ./holyarrs-directory.key:/run/secrets/holyarrs-directory:ro
+```
 
+Alternativ ist `HOLYARRS_DIRECTORY_KEY` möglich, aber über die Container-Konfiguration einsehbar. Die Datei hat Vorrang. Bei einem URL-Präfix gehört es zur Basisadresse. Keine Zugangsdaten und kein `/api/v1` oder `/downloads` in der Adresse verwenden. Verwende HTTPS oder ein isoliertes internes Netzwerk.
+
+Bei bestehender funktionierender Proxy-Anmeldung die HolyArrs-Einstellungen beibehalten. Im Compose-Projekt mit dem Dienstnamen `jellyfin` die Änderung mit `docker compose up -d --no-deps jellyfin` übernehmen. Vorher prüfen, dass die persistente Konfiguration und die feste Quell-IP erhalten bleiben.
+
+## 2. Docker Compose ergänzen
+
+Nur bei neuer Proxy-Einrichtung erforderlich. Hier ein Beispiel für die zusätzlichen Einstellungen im HolyArrs-Dienst. Passe den Hostnamen und die feste, ausschließlich Jellyfin zugewiesene Quell-IP an. Behalte bereits erlaubte Hostnamen bei. Die HTTPS-Kennung muss stabil bleiben.
+
+```yaml
+services:
   holyarrs:
-    networks:
-      default: {}
-      requests:
-        aliases: [holyarrs-intern]
     environment:
-      HOLYARRS_ALLOWED_HOSTS: "holyarrs-intern"
+      HOLYARRS_ALLOWED_HOSTS: "holyarrs"
       HOLYARRS_FORWARD_AUTH_ENABLED: "true"
       HOLYARRS_FORWARD_AUTH_ISSUER: "https://jellyfin.example.org"
       HOLYARRS_FORWARD_AUTH_TRUSTED_PEERS: "172.30.91.10/32"
       HOLYARRS_FORWARD_AUTH_MEDIA_ID_HEADER: "Remote-Jellyfin-Id"
       HOLYARRS_FORWARD_AUTH_ALLOW_JOIN: "true"
-
-networks:
-  requests:
-    internal: true
-    ipam:
-      config:
-        - subnet: 172.30.91.0/24
 ```
 
-Ergänze vorhandene erlaubte Hostnamen um den Alias. Die Umgebungsvariable im Jellyfin-Dienst hat Vorrang vor der URL im Dashboard. Lasse sie weg, wenn du die Adresse dort konfigurieren möchtest. Bei einem URL-Präfix gehört es zur Adresse, z. B. `https://media.example.org/holyarrs`. Der API-Pfad wird automatisch ergänzt.
+Jellyfin muss HolyArrs direkt erreichen können. Keine gemeinsam genutzte Proxy-Adresse und kein gesamtes Subnetz freigeben. Entferne an öffentlichen Eingängen die eingehenden Header `Remote-User`, `Remote-Name` und `Remote-Jellyfin-Id`.
 
-Übernimm die geänderten Einstellungen durch Neuerstellen der betroffenen Container mit deiner gewohnten Compose-Verwaltung. Bei externen oder gemeinsam genutzten Netzen ist eine abgesicherte direkte Verbindung erforderlich. Öffentliche Proxys müssen eingehende Identitätsheader entfernen. Niemals das gesamte Docker-Netz als vertrauenswürdig eintragen.
+**Erste Verknüpfung** — HolyArrs benötigt für das erstmalige Zuordnen der Proxy-Identität zum bereits verknüpften Konto `ALLOW_JOIN=true` und den exakt angegebenen ID-Header. Die Vorprüfung blockiert unbekannte, inaktive und widersprüchliche Zuordnungen vor dem Login. Prüfung und Login sind getrennte API-Aufrufe. Bei falsch konfiguriertem ID-Header oder gleichzeitig geänderter Zuordnung kann HolyArrs mit aktiviertem Beitritt dennoch ein Konto anlegen. Das Plugin verweigert dann die abweichende Sitzung.
+
+**Strenger Betrieb** — Sobald alle Benutzer einmal über das Plugin angemeldet waren und die Proxy-Verknüpfungen in HolyArrs sichtbar sind, kannst du `HOLYARRS_FORWARD_AUTH_ALLOW_JOIN` auf `"false"` setzen und den HolyArrs-Container neu erstellen. Das verhindert Neuanlagen durch den Proxy auch serverseitig. Neue Proxy-Identitäten können dann nicht mehr automatisch hinzukommen.
 
 ## 3. Funktion prüfen
 
-1. Plugin installieren, Jellyfin neu starten und die gespeicherte Verbindung im Plugin prüfen. Der Test kann eine Kontoverknüpfung auslösen.
-2. Den angezeigten Namen mit HolyArrs vergleichen. Bei abweichendem Konto vor der ersten Anfrage die Zuordnung in HolyArrs prüfen.
-3. Mit einem normalen Konto in Jellyfin Web einen fehlenden Film suchen. Nach der Anforderung in HolyArrs den Antragsteller kontrollieren.
+1. Version 2 installieren, Jellyfin neu starten und die Weboberfläche neu laden.
+2. Unter **Plugins → HolyArrs → Mein Konto prüfen** auf den angezeigten Namen achten. Bei einem Konflikt keine Konten automatisch zusammenführen oder löschen. Als Besitzer beide Verknüpfungen prüfen.
+3. Mit einem Mitglied einen Titel anfordern und in HolyArrs den Antragsteller prüfen. Bei nur einer erlaubten Qualität entfällt die Auswahl. Persönliche Ordner und beide Kopien werden durch HolyArrs bei der Genehmigung berücksichtigt, sofern entsprechend konfiguriert.
 
-| Problem | Prüfung |
+| Meldung | Prüfung |
 | --- | --- |
-| Der Button fehlt | Klassische Websuche im vom Server gelieferten Client öffnen, Browser-Cache leeren, Plugin-Status und Version prüfen. |
-| 403 bei der Anmeldung | Quell-IP, erlaubten Hostnamen, aktiviertes Konto, Proxy-Issuer und 2FA prüfen. |
-| Kein Zielordner | HolyArrs-Recht `manage_library`, Medientyp und Schreibbarkeit des Ordners prüfen. |
-| Verbindungsfehler | Docker-DNS und Port aus dem Jellyfin-Container prüfen. `localhost` verweist dort auf Jellyfin selbst. |
-| 401 nach Ablauf | Suche neu öffnen. Fehlgeschlagene Schreibzugriffe werden nicht automatisch wiederholt. |
+| HTTP 401/403 bei Kontoprüfung | Besitzer-Schlüssel, Bereich admin, API-Zugriff vom internen Netz |
+| Jellyfin-ID nicht gefunden | In HolyArrs den richtigen aktiven Medienserver mit Zugriff auf die Benutzerliste auswählen |
+| Keine Verknüpfung | Personen → Server-Konto, anschließend aktiven Status prüfen |
+| Kontokonflikt | Prüfen, ob ein anderes HolyArrs-Konto den betreffenden Jellyfin-Namen trägt |
+| HTTP 403 bei Anmeldung | Proxy-IP, ID-Header, Aussteller, Proxy-Verknüpfung und 2FA prüfen |
 
-Weitere Hinweise stehen in der [HolyArrs-Dokumentation zur Anmeldung](https://github.com/HolyArrs/HolyArrs/blob/main/docs/users/sign-in.md).
+[HolyArrs-Anmeldung](https://github.com/HolyArrs/HolyArrs/blob/main/docs/users/sign-in.md)
